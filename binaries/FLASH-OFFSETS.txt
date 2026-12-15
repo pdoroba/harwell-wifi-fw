@@ -1,0 +1,2 @@
+Flash at: 0x1000 bootloader.bin, 0x8000 partition-table.bin, 0x10000 harwell_wifi.bin
+(ESP32, DIO, 40 MHz, 4 MB). Built with ESP-IDF v6.1.1 on 2026-12-14.

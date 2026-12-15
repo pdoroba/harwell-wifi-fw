@@ -1,0 +1,20 @@
+Harwell WiFi replacement firmware
+Copyright (c) 2026 the repository owner. Written by Claude (Anthropic's AI
+assistant) using Claude Code, at the owner's request.
+
+This work is licensed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International License
+(CC BY-NC-SA 4.0), the same licence Sgitheach uses for its clock designs.
+
+You may share and adapt it for non-commercial purposes, as long as you give
+appropriate credit, indicate if changes were made, and distribute your
+contributions under the same licence.
+
+Full legal text: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+Summary:         https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+The Harwell and Fortress clocks and the ESP32-BIT WiFi plug-in are designed by
+Grahame Marsh (Sgitheach, https://www.sgitheach.org.uk). This firmware is an
+independent implementation and contains no Sgitheach or Espressif ESP-AT code.
+ESP-IDF, used to build it, is Copyright Espressif Systems and licensed under
+Apache 2.0.
