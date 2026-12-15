@@ -1,0 +1,187 @@
+I (120189
+Brownout detector was triggered
+
+ets Jun  8 2016 00:22:57
+
+rst:0xc (SW_CPU_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:6612
+load:0x40078000,len:106ets Jun  8 2016 00:22:57
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:6612
+load:0x40078000,len:14780
+load:0x40080400,len:3792
+entry 0x40080694
+I (26) boot: ESP-IDF v4.4-dirty 2nd stage bootloader
+I (27) boot: compile time 15:14:53
+I (27) boot: chip revision: 1
+I (30) boot_comm: chip revision: 1, min. bootloader chip revision: 0
+I (37) boot.esp32: SPI Speed      : 40MHz
+I (41) boot.esp32: SPI Mode       : DIO
+I (46) boot.esp32: SPI Flash Size : 4MB
+I (50) boot: Enabling RNG early entropy source...
+I (56) boot: Partition Table:
+I (59) boot: ## Label            Usage          Type ST Offset   Length
+I (67) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (74) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (82) boot:  2 factory          factory app      00 00 00010000 00100000
+I (89) boot:  3 spiffs           Unknown data     01 82 00210000 00100000
+I (97) boot: End of partition table
+I (101) boot_comm: chip revision: 1, min. application chip revision: 0
+I (108) esp_image: segment 0: paddr=00010020 vaddr=3f400020 size=2b5a4h (177572) map
+I (181) esp_image: segment 1: paddr=0003b5cc vaddr=3ffb0000 size=03964h ( 14692) load
+I (187) esp_image: segment 2: paddr=0003ef38 vaddr=40080000 size=010e0h (  4320) load
+I (189) esp_image: segment 3: paddr=00040020 vaddr=400d0020 size=7be5ch (507484) map
+I (379) esp_image: segment 4: paddr=000bbe84 vaddr=400810e0 size=12878h ( 75896) load
+I (410) esp_image: segment 5: paddr=000ce704 vaddr=50000000 size=00010h (    16) load
+I (420) boot: Loaded app from partition at offset 0x10000
+I (420) boot: Disabling RNG early entropy source...
+I (433) cpu_start: Pro cpu up.
+I (433) cpu_start: Starting app cpu, entry point is 0x40081208
+I (0) cpu_start: App cpu up.
+I (449) cpu_start: Pro cpu start user code
+I (449) cpu_start: cpu freq: 160000000
+I (449) cpu_start: Application information:
+I (454) cpu_start: Project name:     main
+I (458) cpu_start: App version:      1
+I (463) cpu_start: Compile time:     Sep  3 2023 15:29:50
+I (469) cpu_start: ELF file SHA256:  5bb88241a62b53d3...
+I (475) cpu_start: ESP-IDF:          v4.4-dirty
+I (480) heap_init: Initializing. RAM available for dynamic allocation:
+I (487) heap_init: At 3FFAE6E0 len 00001920 (6 KiB): DRAM
+I (493) heap_init: At 3FFBC8E0 len 00023720 (141 KiB): DRAM
+I (500) heap_init: At 3FFE0440 len 00003AE0 (14 KiB): D/IRAM
+I (506) heap_init: At 3FFE4350 len 0001BCB0 (111 KiB): D/IRAM
+I (512) heap_init: At 40093958 len 0000C6A8 (49 KiB): IRAM
+I (520) spi_flash: detected chip: winbond
+I (523) spi_flash: flash io: dio
+I (528) cpu_start: Starting scheduler on PRO CPU.
+I (0) cpu_start: Starting scheduler on APP CPU.
+I (538) uart: queue free spaces: 10
+I (578) Sgitheach: Initialising SPIFFS
+I (698) Sgitheach: SPIFFS Info
+	total: 956561 bytes
+	used: 5522 bytes
+I (698) Sgitheach: WiFi Ready Sent
+ets Jun  8 2016 00:22:57
+
+rst:0xc (SW_CPU_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:2
+load:0x3fff0030,len:6612
+load:0x40078000,len:14780
+load:0x40080400,len:3792
+entry 0x40080694
+I (27) boot: ESP-IDF v4.4-dirty 2nd stage bootloader
+I (27) boot: compile time 15:14:53
+I (27) boot: chip revision: 1
+I (30) boot_comm: chip revision: 1, min. bootloader chip revision: 0
+I (37) boot.esp32: SPI Speed      : 40MHz
+I (42) boot.esp32: SPI Mode       : DIO
+I (46) boot.esp32: SPI Flash Size : 4MB
+I (51) boot: Enabling RNG early entropy source...
+I (56) boot: Partition Table:
+I (60) boot: ## Label            Usage          Type ST Offset   Length
+I (67) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (75) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (82) boot:  2 factory          factory app      00 00 00010000 00100000
+I (90) boot:  3 spiffs           Unknown data     01 82 00210000 00100000
+I (97) boot: End of partition table
+I (101) boot_comm: chip revision: 1, min. application chip revision: 0
+I (108) esp_image: segment 0: paddr=00010020 vaddr=3f400020 size=2b5a4h (177572) map
+I (181) esp_image: segment 1: paddr=0003b5cc vaddr=3ffb0000 size=03964h ( 14692) load
+I (187) esp_image: segment 2: paddr=0003ef38 vaddr=40080000 size=010e0h (  4320) load
+I (189) esp_image: segment 3: paddr=00040020 vaddr=400d0020 size=7be5ch (507484) map
+I (379) esp_image: segment 4: paddr=000bbe84 vaddr=400810e0 size=12878h ( 75896) load
+I (411) esp_image: segment 5: paddr=000ce704 vaddr=50000000 size=00010h (    16) load
+I (421) boot: Loaded app from partition at offset 0x10000
+I (421) boot: Disabling RNG early entropy source...
+I (433) cpu_start: Pro cpu up.
+I (433) cpu_start: Starting app cpu, entry point is 0x40081208
+I (420) cpu_start: App cpu up.
+I (450) cpu_start: Pro cpu start user code
+I (450) cpu_start: cpu freq: 160000000
+I (450) cpu_start: Application information:
+I (454) cpu_start: Project name:     main
+I (459) cpu_start: App version:      1
+I (463) cpu_start: Compile time:     Sep  3 2023 15:29:50
+I (469) cpu_start: ELF file SHA256:  5bb88241a62b53d3...
+I (475) cpu_start: ESP-IDF:          v4.4-dirty
+I (481) heap_init: Initializing. RAM available for dynamic allocation:
+I (488) heap_init: At 3FFAE6E0 len 00001920 (6 KiB): DRAM
+I (494) heap_init: At 3FFBC8E0 len 00023720 (141 KiB): DRAM
+I (500) heap_init: At 3FFE0440 len 00003AE0 (14 KiB): D/IRAM
+I (507) heap_init: At 3FFE4350 len 0001BCB0 (111 KiB): D/IRAM
+I (513) heap_init: At 40093958 len 0000C6A8 (49 KiB): IRAM
+I (520) spi_flash: detected chip: winbond
+I (524) spi_flash: flash io: dio
+I (529) cpu_start: Starting scheduler on PRO CPU.
+I (0) cpu_start: Starting scheduler on APP CPU.
+I (539) uart: queue free spaces: 10
+I (579) Sgitheach: Initialising SPIFFS
+I (699) Sgitheach: SPIFFS Info
+	total: 956561 bytes
+	used: 5522 bytes
+I (699) Sgitheach: WiFi Ready Sent
+I (1099) Sgitheach: DNS0 set to 8.8.8.8
+I (1129) Sgitheach: DNS1 set to 8.8.4.4
+I (1159) Sgitheach: SSID set to Example
+I (1179) Sgitheach: Password set to <hidden>
+I (1209) Sgitheach: Country Code set to GB
+I (1239) Sgitheach: IP set to 192.168.0.x
+I (1269) Sgitheach: Gateway set to 192.168.0.1
+I (1299) Sgitheach: SubNetMask set to 255.255.255.0
+I (1319) Sgitheach: DHCP enable set to 1
+I (1349) Sgitheach: Hostname set to Harwell-Clock
+I (1379) Sgitheach: SNTP Server 0 set to pool.ntp.org
+I (1409) Sgitheach: SNTP Server 1 set to us.pool.ntp.org
+I (1439) Sgitheach: SNTP Server 2 set to time.google.com
+I (1469) Sgitheach: API URL set to http://www.boredapi.com/api/activity/
+I (1509) Sgitheach: PING URL set to www.google.com
+I (1539) Sgitheach: PING count set to 5
+I (1569) Sgitheach: PING size set to 64
+I (1599) Sgitheach: WiFi Init started
+I (1609) wifi:wifi driver task: 3ffcba50, prio:23, stack:6144, core=0
+I (1609) system_api: Base MAC address is not set
+I (1609) system_api: read default base MAC address from EFUSE
+I (1629) wifi:wifi firmware version: 7679c42
+I (1629) wifi:wifi certification version: v7.0
+I (1629) wifi:config NVS flash: enabled
+I (1629) wifi:config nano formating: enabled
+I (1629) wifi:Init data frame dynamic rx buffer num: 32
+I (1639) wifi:Init management frame dynamic rx buffer num: 32
+I (1639) wifi:Init management short buffer num: 32
+I (1649) wifi:Init dynamic tx buffer num: 32
+I (1649) wifi:Init static rx buffer size: 1600
+I (1649) wifi:Init static rx buffer num: 10
+I (1659) wifi:Init dynamic rx buffer num: 32
+I (1659) wifi_init: rx ba win: 6
+I (1669) wifi_init: tcpip mbox: 32
+I (1669) wifi_init: udp mbox: 6
+I (1669) wifi_init: tcp mbox: 6
+I (1679) wifi_init: tcp tx win: 5744
+I (1679) wifi_init: tcp rx win: 5744
+I (1689) wifi_init: tcp mss: 1440
+I (1689) wifi_init: WiFi IRAM OP enabled
+I (1689) wifi_init: WiFi RX IRAM OP enabled
+I (1699) wifi:set country: cc=GB schan=1 nchan=13 policy=1
+
+I (1709) Sgitheach: Country code set to GB
+I (1709) Sgitheach: MAC Address = xx:xx:xx:xx:xx:xx
+I (1719) Sgitheach: DNS 1 set to 8.8.8.8
+I (1719) Sgitheach: DNS 2 set to 8.8.4.4
+I (1719) Sgitheach: Hostname set to Harwell-Clock
+I (1729) Sgitheach: WiFi Init finished
+I (60189) phy_init: phy_version 4670,719f9f6,Feb 18 2021,17:07:07
+I (60289) wifi:mode : sta (xx:xx:xx:xx:xx:xx)
+I (60299) wifi:enable tsf
+I (60299) Sgitheach: WiFi join command processed
+I (60299) Sgitheach: WiFi station started
+I (69729) Sgitheach: WiFi failed to join AP

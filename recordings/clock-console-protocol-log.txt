@@ -1,0 +1,518 @@
+I m[38:2:[38:2:0:25:[3[[38:2[3[3	Hardware ADC	1009 
+	Expected range	914 - 1117 
+	Interpretation	Main Board 02
+
+	Plug-in ADC	1021 
+	Expected ESP32	914 - 1117 
+	Expected A2235H	1843 - 2252 
+	Expected A2200A	2211 - 2702 
+	or >		3686 
+	Interpretation	ESP32BIT WiFi Module
+
+ADC Initialised OK
+LDR brightness measurement Initialised OK
+Bling Initialised OK
+True RNG Initialised OK
+Plug-In Initialised OK
+ESP32 Hard Reset
+ESP32 Own WiFi Initialised OK
+SAM3X8C RTC Initialised OK
+RTC Report:
+	Status	: 1 0 0
+	UTC	: 2026-12-14 23:23:49
+	ISO	: 20261214T232349Z
+	LOC	: 2026-12-14 23:23:49
+	Using	: SAM3X8C RTC using TCXO
+	Set	: ESP32BIT WiFi
+		  never
+	Adjustments:
+		Fine	: 0 mS
+		Coarse	: 0 S
+Loading daylight saving data...
+Loading timezone data...
+Locale Information Initialised OK
+	Time zone table has 172 entries and occupies 0x20ec bytes
+	DST table has 14 entries and occupies 0x00e0 bytes
+Both LM48100Q Initialised OK
+Beep Initialised OK
+Chime system Initialised OK
+	Chime count 	546 
+	Occupies	12558 bytes
+Miscellaneous I/O pins Initialised OK
+PIR Sensor Initialised OK
+IR Receiver Initialised OK
+Encoder Initialised OK
+Dekatron driver initialisation...
+Dekatron Board Report
+	Version:	1.4.0
+	Compiled:	11 Nov 2022 at 08:45:00
+	Test state:	open
+	Dekatrons:	British GC10 and GC12
+	Count:		7
+	State:		4
+	tube	state	count	glow	zero
+	V1	4	30	0	true
+	V2	4	30	0	true
+	V3	4	30	0	true
+	V4	4	30	0	true
+	V5	4	30	0	true
+	V6	4	30	0	true
+	V7	4	36	0	true
+Dekatron Driver Initialised OK
+Colons Initialised OK
+System Variables Initialised OK
+Script Timers Initialised OK
+Script Lexer Initialised OK
+Expression Evaluator Initialised OK
+Script Parser Initialised OK
+	Global Number Table Created
+	Event Local Number Table Created
+	Global String Table Created
+	Event Local String Table Created
+Nuggle Initialised OK
+	Using the "static" memory model
+Sequence Dispatcher Initialised OK
+Clock Faces Initialised OK
+	Face table has 124 entries and occupies 0x083c bytes
+Astronomical Stuff Initialised OK
+	Sun calculations take 3526 uS
+SD Card removable USB disc drive Initialised OK
+Menu and Help Initialised OK
+Events Dispatcher Initialised OK
+Clock is running in Normal Mode
+Sleep Initialised OK
+
+>On start up running face 4
+
+Date & Time - Rainbow Bling
+
+    Face:           4
+ 1. Title:          "Date & Time - Rainbow Bling"
+ 2. Show Time:      1
+ 3. Show Date:      1
+ 4. Colon Style:    2
+ 5. ColonPWM1:      95%
+ 6. ColonPWM2:      25%
+ 7. Spin Style:     0
+ 8. Tick Style:     0
+ 9. Chime Name:     ""
+10. Chime Rotation: 0
+11. Toll Style:     0
+12. Bling Style:    5
+13. Bling 1:        0
+14. Bling 2:        0
+15. Bling 3:        0
+16. Bling 4:        0
+17. Bling 5:        0
+ESP32 Soft Reset
+Sending: SRST,0,*45
+
+RCVD	REDY,0,*9d
+WiFi	Ready
+	TOKN		2 
+Running WiFi setup task
+Sending: VERG,1,1*76
+
+RCVD	VERG,7,1,1.5.0*89
+WiFi version info	1: 1.5.0
+	TOKN		1 
+Sending: VERG,1,2*5b
+
+RCVD	VERG,13,2, 4-Sep-2023*ba
+WiFi version info	2: 4-Sep-2023
+	TOKN		1 
+Sending: VERG,1,3*af
+
+RCVD	VERG,10,3,09:57:49*45
+WiFi version info	3: 09:57:49
+	TOKN		1 
+Sending: VERG,1,4*01
+
+RCVD	VERG,7,4,esp32*31
+WiFi version info	4: esp32
+	TOKN		1 
+Sending: VERG,1,5*f5
+
+RCVD	VERG,3,5,1*7f
+WiFi version info	5: 1
+	TOKN		1 
+Sending: VERG,1,6*d8
+
+RCVD	VERG,3,6,2*ce
+WiFi version info	6: 2
+	TOKN		1 
+Sending: VERG,1,7*2c
+
+RCVD	VERG,4,7,50*48
+WiFi version info	7: 50
+	TOKN		1 
+Sending: VERG,1,8*b5
+
+RCVD	VERG,3,8,1*f6
+WiFi version info	8: 1
+	TOKN		1 
+Sending: VERG,1,9*41
+
+RCVD	VERG,8,9,400000*66
+WiFi version info	9: 400000
+	TOKN		1 
+Sending: VERG,2,10*c7
+
+RCVD	VERG,8,10,37448*b2
+WiFi version info	10: 37448
+	TOKN		1 
+Sending: VERG,2,11*33
+
+RCVD	VERG,8,11,36fd8*a1
+WiFi version info	11: 36fd8
+	TOKN		1 
+Sending: VERG,2,12*1e
+
+RCVD	VERG,13,12,v4.4-dirty*db
+WiFi version info	12: v4.4-dirty
+	TOKN		1 
+Sending: WIFS,9,2,8.8.8.8*b4
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: WIFS,9,3,8.8.4.4*58
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: WIFS,15,8,ExampleNetIoT*d3
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: WIFS,NN,9,<PASSWORD>*xx
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: WIFS,4,1,GB*fb
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: WIFS,13,4,192.168.0.x*2c
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: WIFS,13,5,192.168.0.1*9d
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: WIFS,15,6,255.255.255.0*40
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: WIFS,4,10,1*d4
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: WIFS,15,7,Harwell-Clock*ff
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: NTPS,14,1,pool.ntp.org*ff
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: NTPS,17,2,us.pool.ntp.org*81
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: NTPS,17,3,time.google.com*64
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: APIS,39,1,http://www.boredapi.com/api/activity/*b5
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: PNGS,16,1,www.google.com*a4
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: PNGS,3,2,5*4c
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: PNGS,4,3,64*fa
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Sending: INIT,0,*ff
+
+RCVD	WIFG,20,11,xx:xx:xx:xx:xx:xx*aa
+WiFi info	11: xx:xx:xx:xx:xx:xx
+MAC=xx:xx:xx:xx:xx:xx	TOKN		1 
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Action: Started
+Sending: OKOK,0,*bc
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Action: OKOK received
+Sending: WIFG,2,22*34
+
+RCVD	WIFG,4,22,0*6f
+WiFi info	22: 0
+con=0
+	TOKN		1 
+Action: Disconnected state found
+Sending join command
+Sending: JOIN,0,*18
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+RCVD	WIFE,22,2,WiFi station started*70
+WiFi Event 2	2,WiFi station started
+	TOKN		1 
+RCVD	WIFE,17,4,Connected to AP*8f
+WiFi Event 4	4,Connected to AP
+	TOKN		1 
+RCVD	WIFE,23,100,Obtained IP address*6e
+WiFi Event 100	100,Obtained IP address
+WiFi	IP Obtained
+Sending: WIFG,2,20*ed
+
+Sending: WIFG,2,12*fe
+
+	TOKN		1 
+RCVD	WIFG,20,20,1,7,3,4,4,1,0,-66*b3
+WiFi info	20: 1,7,3,4,4,1,0,-66
+con=1 phy=7 auth=3 pair=4 grp=4 ch=1 ch2=0 rssi=-66
+
+	TOKN		1 
+RCVD	WIFG,40,12,192.168.0.x 192.168.0.1 255.255.255.0*a0
+WiFi info	12: 192.168.0.x
+ip=192.168.0.x gw=192.168.0.1 snm=255.255.255.0
+	TOKN		1 
+Action: Started
+Sending: OKOK,0,*bc
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Action: OKOK received
+Sending: WIFG,2,22*34
+
+RCVD	WIFG,4,22,1*9b
+WiFi info	22: 1
+con=1
+	TOKN		1 
+Action: Connected state found
+Starting SNTP fetch
+Sending: NTPA,0,*3a
+
+RCVD	NTPE,30,1797290755 2026-12-14 23:25:55*8e
+SNTP:	1797290755 2026-12-14 23:25:55
+	Date & Time	2026-12-14 23:25:55
+	TOKN		0 
+Action: Finished
+
+>WIFP
+
+>Action: Started
+Sending: OKOK,0,*bc
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Action: OKOK received
+Sending: WIFG,2,22*34
+
+RCVD	WIFG,4,22,1*9b
+WiFi info	22: 1
+con=1
+	TOKN		1 
+Action: Connected state found
+Starting Ping fetch
+Sending: PNGA,0,*61
+
+RCVD	PNGE,17,1,142.251.153.119*17
+PING:	1,142.251.153.119
+Ping URL
+	DNS		URL=www.google.com	IP=142.251.153.119
+	TOKN		0 
+Action: Finished
+RCVD	PNGE,13,3,64,1,115,25*87
+PING:	3,64,1,115,25
+	Return		length=64 bytes seq=1 ttl=115 time=25mS
+	TOKN		0 
+RCVD	PNGE,13,3,64,2,115,25*69
+PING:	3,64,2,115,25
+	Return		length=64 bytes seq=2 ttl=115 time=25mS
+	TOKN		0 
+RCVD	PNGE,13,3,64,3,115,26*f1
+PING:	3,64,3,115,26
+	Return		length=64 bytes seq=3 ttl=115 time=26mS
+	TOKN		0 
+RCVD	PNGE,13,3,64,4,115,33*98
+PING:	3,64,4,115,33
+	Return		length=64 bytes seq=4 ttl=115 time=33mS
+	TOKN		0 
+RCVD	PNGE,14,3,64,5,115,202*80
+PING:	3,64,5,115,202
+	Return		length=64 bytes seq=5 ttl=115 time=202mS
+	TOKN		0 
+RCVD	PNGE,9,4,5,5,311*12
+PING:	4,5,5,311
+	Summary		5 packets sent, 5 received, time=311mS
+	TOKN		0 
+Action: Started
+Sending: OKOK,0,*bc
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Action: OKOK received
+Sending: WIFG,2,22*34
+
+RCVD	WIFG,4,22,1*9b
+WiFi info	22: 1
+con=1
+	TOKN		1 
+Action: Connected state found
+Starting SNTP fetch
+Sending: NTPA,0,*3a
+
+RCVD	NTPE,30,1797290813 2026-12-14 23:26:53*01
+SNTP:	1797290813 2026-12-14 23:26:53
+	Date & Time	2026-12-14 23:26:53
+	TOKN		0 
+Action: Finished
+
+>WIFA
+
+>Action: Started
+Sending: OKOK,0,*bc
+
+RCVD	OKOK,0,*bc
+WiFi	Ok
+	TOKN		1 
+Action: OKOK received
+Sending: WIFG,2,22*34
+
+RCVD	WIFG,4,22,1*9b
+WiFi info	22: 1
+con=1
+	TOKN		1 
+Action: Connected state found
+Starting API fetch
+Sending: APIA,0,*21
+
+RCVD	APIE,5,3,200*c2
+API:	3,200
+HTTP return code 200
+	TOKN		0 
+RCVD	APIE,140,4,{"activity":"Make a to-do list for your week","type":"busywork","participants":1,"price":0,"link":"","key":"5920481","accessibility":0.05}*f0
+API:	4,{"activity":"Make a to-do list for your week","type":"busywork","participants":1,"price":0,"link":"","key":"5920481","accessibility":0.05}
+
+"activity" :	'Make a to-do list for your week'
+"type" :	'busywork'
+"participants" :	1
+"price" :	0
+"link" :	''
+"key" :	'5920481'
+"accessibility" :	0.05
+	TOKN		0 
+Action: Finished
+
+>WIFR
+ESP32 WiFi Report
+	SSID		ExampleNetIoT
+	Password	<PASSWORD>
+	Hostname	Harwell-Clock
+	Country code	GB
+	MAC		xx:xx:xx:xx:xx:xx
+SNTP Servers
+			pool.ntp.org
+			us.pool.ntp.org
+			time.google.com
+	SNTP		Valid
+API
+	URL		http://www.boredapi.com/api/activity/
+	JSON tokens	64 
+PING
+	URL		www.google.com
+	Count		5 
+	Size		64 bytes
+DNS
+	Use		Enabled
+			8.8.8.8
+			8.8.4.4
+DHCP
+			Dynamic
+Connection
+	IP		192.168.0.x
+	Gateway		192.168.0.1
+	Net Mask	255.255.255.0
+	Join		Connected
+	Pri. Channel	1 
+	Sec. Channel	0 
+	RSSI		-66 dBm
+	Authenticate	WPA2_PSK
+	Pairwise cipher	CCMP
+	Group cipher	CCMP
+	Physical 11b	True
+	         11g	True
+	         11n	True
+Firmware
+	Version		1.5.0
+	Compiled on	4-Sep-2023
+	Compiled at	09:57:49
+	IDF compiler	v4.4-dirty
+Module
+	Chip		esp32
+	Model		ESP32
+	# cores		2 
+	Embedded flash	False
+	2.4GHz WiFi	True
+	BLE		True
+	BT Classic	True
+	IEEE 802.15.4	False
+	Embedded PSRAM	False
+	Silicon Rev.	1 
+	Flash		0x00400000
+	Heap		0x00037448
+	Min. Heap	0x00036fd8
+Debug
+	Level		3 
+	State		4 
+
+>
+
+>TIMR
+RTC Report:
+	Status	: 0 0 27
+	UTC	: 2026-12-14 23:27:22
+	ISO	: 20261214T232722Z
+	LOC	: 2026-12-14 18:27:22
+	Using	: SAM3X8C RTC using TCXO
+	Set	: ESP32BIT WiFi
+		@ 2026-12-14 23:26:53
+	Adjustments:
+		Fine	: 0 mS
+		Coarse	: 0 S
+
+>

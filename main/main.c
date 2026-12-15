@@ -1,10 +1,12 @@
 // Harwell / Sgitheach ESP32-BIT WiFi plug-in: replacement firmware.
 //
 // Drop-in replacement for the Sgitheach "IDK 1.5.0" WiFi firmware, speaking
-// the same serial protocol to the clock (see proto.h). Main difference:
-// settings are taken from the length-delimited payload, so SSIDs, passwords
-// and hostnames may contain spaces (IDK 1.5.0 truncates them at the first
-// space).
+// the same serial protocol to the clock (see proto.h). Differences:
+//  - settings are taken from the length-delimited payload, so SSIDs,
+//    passwords and hostnames may contain spaces (IDK 1.5.0 cuts them off);
+//  - if the module can't join, it raises a "Harwell-Setup" access point with
+//    a web page for choosing a network (see portal.c). Credentials saved there
+//    are kept in NVS and take priority over the clock's (SD card) settings.
 //
 // Links:  clock  <-> UART2, TX GPIO17 / RX GPIO16, 115200 8N1
 //         console<-> UART0 (programming header): ESP log output, and it also
@@ -24,6 +26,7 @@
 #include "freertos/semphr.h"
 #include "esp_log.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "esp_chip_info.h"
 #include "esp_flash.h"
 #include "esp_idf_version.h"
@@ -35,19 +38,22 @@
 #include "esp_http_client.h"
 #include "esp_crt_bundle.h"
 #include "nvs_flash.h"
+#include "nvs.h"
 #include "driver/uart.h"
 #include "lwip/netdb.h"
 #include "lwip/inet.h"
 #include "ping/ping_sock.h"
 #include "proto.h"
+#include "app.h"
 
-#define FW_VERSION   "1.6.0-hw"
+#define FW_VERSION   "1.7.0-hw"
 #define CLOCK_UART   UART_NUM_2
 #define CLOCK_TX     17
 #define CLOCK_RX     16
 #define CON_UART     UART_NUM_0
 #define BAUD         115200
-#define JOIN_RETRIES 5
+#define BG_RETRY_S   45      // setup mode: background join attempt interval
+#define AP_LINGER_S  120     // keep the setup AP up this long after success
 
 static const char *TAG = "harwell-wifi";
 
@@ -57,9 +63,9 @@ static struct {
     char dns0[16], dns1[16];
     char ip[16], gw[16], nm[16];
     char hostname[64];
-    char ssid[33];
+    char ssid[33];               // from the clock (SD card)
     char password[65];
-    int  dhcp;                       // 1 = dynamic, 0 = static
+    int  dhcp;                   // 1 = dynamic, 0 = static
     char ntp[3][64];
     char api_url[512];
     char ping_url[128];
@@ -70,19 +76,31 @@ static struct {
     .ping_url = "www.google.com", .ping_count = 5, .ping_size = 64,
 };
 
+// Web override (NVS namespace "hwcfg")
+static char web_ssid[33], web_pass[65], ap_pass[64] = SETUP_AP_DEFAULT_PASS;
+static bool web_set, setup_flag;
+
+static const char *eff_ssid(void) { return web_set ? web_ssid : cfg.ssid; }
+static const char *eff_pass(void) { return web_set ? web_pass : cfg.password; }
+
 // ---------------------------------------------------------------- state
-static esp_netif_t *sta_netif;
-static bool wifi_inited, sta_started, connected, have_ip, joining, no_reconnect;
-static int  join_tries;
+typedef enum { ATT_NONE, ATT_CLOCK, ATT_WEB, ATT_BG } attempt_t;
+static esp_netif_t *sta_netif, *ap_netif;
+static volatile bool sta_started, connected, have_ip, no_reconnect, ap_on, failed;
+static volatile attempt_t attempt;
+static volatile int tries, last_reason;
+static volatile int64_t ap_stop_at, last_bg;
 static SemaphoreHandle_t tx_lock;
 
 typedef enum { SRC_CLOCK, SRC_CONSOLE } src_t;
-typedef enum { JOB_JOIN, JOB_NTP, JOB_PING, JOB_API, JOB_SCAN, JOB_DIAG_SCAN } job_kind_t;
+typedef enum { JOB_JOIN, JOB_NTP, JOB_PING, JOB_API, JOB_SCAN, JOB_DIAG_SCAN,
+               JOB_WEB_JOIN, JOB_SETUP_ON, JOB_SETUP_OFF } job_kind_t;
 typedef struct { job_kind_t kind; src_t src; } job_t;
 static QueueHandle_t jobs;
 
+static int64_t now_s(void) { return esp_timer_get_time() / 1000000; }
+
 // ---------------------------------------------------------------- output
-// Caller must hold tx_lock.
 static void send_locked(src_t src, const char *name, const char *payload)
 {
     static char frame[PROTO_MAX_PAYLOAD + 32];
@@ -114,13 +132,42 @@ static void sendf(src_t src, const char *name, const char *fmt, ...)
 // Unsolicited events always go to the clock.
 static void event_msg(int code, const char *text) { sendf(SRC_CLOCK, "WIFE", "%d,%s", code, text); }
 
-// ---------------------------------------------------------------- helpers
-static void copy_field(char *dst, size_t dstlen, const char *src)
+static void queue_job(job_kind_t k, src_t src)
 {
-    strlcpy(dst, src, dstlen);
+    job_t j = { k, src };
+    if (xQueueSend(jobs, &j, 0) != pdTRUE && k <= JOB_SCAN) sendf(src, "ERRR", "1,WiFi is busy");
 }
 
-// DHCP hostnames may only contain letters, digits and '-'.
+// ---------------------------------------------------------------- NVS
+static void nvs_load(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("hwcfg", NVS_READONLY, &h) != ESP_OK) return;
+    size_t n = sizeof(web_ssid);
+    web_set = nvs_get_str(h, "ssid", web_ssid, &n) == ESP_OK && web_ssid[0];
+    n = sizeof(web_pass);
+    if (nvs_get_str(h, "pass", web_pass, &n) != ESP_OK) web_pass[0] = 0;
+    n = sizeof(ap_pass);
+    if (nvs_get_str(h, "appass", ap_pass, &n) != ESP_OK || strlen(ap_pass) < 8)
+        strlcpy(ap_pass, SETUP_AP_DEFAULT_PASS, sizeof(ap_pass));
+    uint8_t f = 0;
+    nvs_get_u8(h, "setup", &f);
+    setup_flag = f;
+    nvs_close(h);
+}
+
+static void nvs_put(const char *key, const char *str, int u8)
+{
+    nvs_handle_t h;
+    if (nvs_open("hwcfg", NVS_READWRITE, &h) != ESP_OK) return;
+    if (str) nvs_set_str(h, key, str);
+    else if (u8 >= 0) nvs_set_u8(h, key, (uint8_t)u8);
+    else nvs_erase_key(h, key);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+// ---------------------------------------------------------------- helpers
 static void sanitise_hostname(char *h)
 {
     for (char *p = h; *p; p++)
@@ -134,6 +181,22 @@ static const char *build_date(void)
     const char *s = __DATE__;
     snprintf(d, sizeof(d), "%c%c-%.3s-%.4s", s[4], s[5], s, s + 7);
     return d;
+}
+
+const char *app_reason_text(int r)
+{
+    switch (r) {
+    case 0:   return "";
+    case WIFI_REASON_NO_AP_FOUND:              return "network not found";
+    case WIFI_REASON_AUTH_FAIL:                return "authentication failed (password?)";
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_HANDSHAKE_TIMEOUT:        return "wrong password";
+    case WIFI_REASON_ASSOC_FAIL:               return "association failed";
+    case WIFI_REASON_AUTH_EXPIRE:              return "authentication timed out";
+    case WIFI_REASON_BEACON_TIMEOUT:           return "lost the access point";
+    case WIFI_REASON_CONNECTION_FAIL:          return "connection failed";
+    default:                                   return "disconnected";
+    }
 }
 
 // ---------------------------------------------------------------- WiFi
@@ -157,8 +220,7 @@ static void apply_ip_settings(void)
             esp_netif_set_dns_info(sta_netif, ESP_NETIF_DNS_BACKUP, &dns);
         }
     } else {
-        esp_netif_dhcpc_start(sta_netif);     // ESP_ERR_..._ALREADY_STARTED is fine
-        // Same as IDK: configured DNS servers as backup/fallback behind DHCP's.
+        esp_netif_dhcpc_start(sta_netif);     // ..._ALREADY_STARTED is fine
         if (cfg.dns0[0] && esp_netif_str_to_ip4(cfg.dns0, &dns.ip.u_addr.ip4) == ESP_OK) {
             dns.ip.type = ESP_IPADDR_TYPE_V4;
             esp_netif_set_dns_info(sta_netif, ESP_NETIF_DNS_BACKUP, &dns);
@@ -170,14 +232,15 @@ static void apply_ip_settings(void)
     }
 }
 
+static int max_tries(attempt_t a) { return a == ATT_CLOCK ? 5 : a == ATT_WEB ? 3 : 1; }
+
 static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT) {
         switch (id) {
         case WIFI_EVENT_STA_START:
             sta_started = true;
-            event_msg(2, "WiFi station started");
-            if (joining) esp_wifi_connect();
+            if (attempt != ATT_NONE) esp_wifi_connect();
             break;
         case WIFI_EVENT_STA_STOP:
             sta_started = false;
@@ -185,7 +248,6 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
             break;
         case WIFI_EVENT_STA_CONNECTED:
             connected = true;
-            join_tries = 0;
             event_msg(4, "Connected to AP");
             break;
         case WIFI_EVENT_STA_DISCONNECTED: {
@@ -193,84 +255,149 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
             bool was_up = connected;
             connected = false;
             have_ip = false;
-            ESP_LOGW(TAG, "disconnected: reason %d, rssi %d, ssid \"%.*s\"",
-                     d->reason, d->rssi, d->ssid_len, (const char *)d->ssid);
-            event_msg(5, "Disconnected from WiFi AP");
+            last_reason = d->reason;
+            ESP_LOGW(TAG, "disconnected: reason %d (%s), rssi %d, ssid \"%.*s\"",
+                     d->reason, app_reason_text(d->reason), d->rssi, d->ssid_len, (const char *)d->ssid);
             if (no_reconnect || !sta_started) break;
-            if (++join_tries <= JOIN_RETRIES) {
+            if (attempt == ATT_NONE) {
+                if (!was_up) break;              // stray event
+                attempt = ATT_CLOCK;             // an established link dropped
+                tries = 0;
+            }
+            if (attempt == ATT_CLOCK) event_msg(5, "Disconnected from WiFi AP");
+            if (++tries < max_tries(attempt)) {
                 vTaskDelay(pdMS_TO_TICKS(was_up ? 1000 : 500));
                 esp_wifi_connect();
             } else {
-                joining = false;
-                sendf(SRC_CLOCK, "ERRR", "20,JOIN failed");
-                if (d->reason == WIFI_REASON_NO_AP_FOUND) {
-                    job_t j = { JOB_DIAG_SCAN, SRC_CLOCK };
-                    xQueueSend(jobs, &j, 0);
-                }
+                if (attempt == ATT_CLOCK) sendf(SRC_CLOCK, "ERRR", "20,JOIN failed");
+                attempt = ATT_NONE;
+                failed = true;
+                queue_job(JOB_SETUP_ON, SRC_CLOCK);
+                if (d->reason == WIFI_REASON_NO_AP_FOUND) queue_job(JOB_DIAG_SCAN, SRC_CLOCK);
             }
             break;
         }
+        case WIFI_EVENT_AP_STACONNECTED:
+            ESP_LOGI(TAG, "a device joined the setup network");
+            break;
         default:
             break;
         }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *e = data;
         have_ip = true;
-        joining = false;
-        ESP_LOGI(TAG, "got IP " IPSTR, IP2STR(&e->ip_info.ip));
+        failed = false;
+        attempt = ATT_NONE;
+        tries = 0;
+        last_reason = 0;
+        ESP_LOGI(TAG, "got IP " IPSTR " on \"%s\"%s", IP2STR(&e->ip_info.ip), eff_ssid(),
+                 web_set ? " (web settings)" : "");
         event_msg(100, "Obtained IP address");
+        if (setup_flag || ap_on) queue_job(JOB_SETUP_OFF, SRC_CLOCK);
     } else if (base == IP_EVENT && id == IP_EVENT_STA_LOST_IP) {
         have_ip = false;
     }
 }
 
-static void wifi_init_once(void)
+static void wifi_init(void)
 {
-    if (wifi_inited) return;
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     sta_netif = esp_netif_create_default_wifi_sta();
+    ap_netif = esp_netif_create_default_wifi_ap();
     wifi_init_config_t wcfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&wcfg));
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_wifi_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, on_wifi_event, NULL));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    esp_err_t e = esp_wifi_set_country_code(cfg.country, false);
-    ESP_LOGI(TAG, "country code %s: %s", cfg.country, esp_err_to_name(e));
-    wifi_inited = true;
 }
 
-static void do_join(void)
+static void set_sta_config(void)
 {
-    wifi_init_once();
-    no_reconnect = false;
-    joining = true;
-    join_tries = 0;
-    if (sta_started) {
-        esp_wifi_disconnect();
-        esp_wifi_stop();                     // fires STA_STOP -> WIFE 3
-        vTaskDelay(pdMS_TO_TICKS(200));
-    }
     wifi_config_t wc = {0};
-    memcpy(wc.sta.ssid, cfg.ssid, strnlen(cfg.ssid, sizeof(wc.sta.ssid)));
-    memcpy(wc.sta.password, cfg.password, strnlen(cfg.password, sizeof(wc.sta.password)));
+    const char *s = eff_ssid(), *p = eff_pass();
+    memcpy(wc.sta.ssid, s, strnlen(s, sizeof(wc.sta.ssid)));
+    memcpy(wc.sta.password, p, strnlen(p, sizeof(wc.sta.password)));
     wc.sta.threshold.authmode = WIFI_AUTH_OPEN;  // accept whatever the AP offers
     wc.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
     wc.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
     wc.sta.pmf_cfg.capable = true;
     wc.sta.pmf_cfg.required = false;
     wc.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
-    ESP_LOGI(TAG, "joining \"%s\" (%d chars, password %d chars, %s)", cfg.ssid,
-             (int)strlen(cfg.ssid), (int)strlen(cfg.password), cfg.dhcp ? "DHCP" : "static IP");
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wc));
+    esp_wifi_set_config(WIFI_IF_STA, &wc);
+}
+
+// Start (or restart) a join attempt without stopping WiFi, so a running
+// setup AP stays up.
+static void start_attempt(attempt_t kind)
+{
+    if (connected) {                             // drop the current link quietly
+        no_reconnect = true;
+        attempt = ATT_NONE;
+        esp_wifi_disconnect();
+        vTaskDelay(pdMS_TO_TICKS(300));
+    }
+    no_reconnect = false;
+    tries = 0;
+    attempt = kind;
+    ESP_LOGI(TAG, "joining \"%s\" (%d chars, password %d chars, %s, %s settings)", eff_ssid(),
+             (int)strlen(eff_ssid()), (int)strlen(eff_pass()), cfg.dhcp ? "DHCP" : "static IP",
+             web_set ? "web" : "SD card");
+    set_sta_config();
     apply_ip_settings();
-    ESP_ERROR_CHECK(esp_wifi_start());       // STA_START handler calls esp_wifi_connect()
+    if (!sta_started) esp_wifi_start();          // STA_START handler connects
+    else              esp_wifi_connect();
+}
+
+static void do_join(void)
+{
+    start_attempt(ATT_CLOCK);
+    event_msg(2, "WiFi station started");
+}
+
+static void setup_ap_on(void)
+{
+    if (!setup_flag) { setup_flag = true; nvs_put("setup", NULL, 1); }
+    ap_stop_at = 0;
+    if (ap_on) return;
+    wifi_config_t ac = {0};
+    strlcpy((char *)ac.ap.ssid, SETUP_AP_SSID, sizeof(ac.ap.ssid));
+    ac.ap.ssid_len = strlen(SETUP_AP_SSID);
+    strlcpy((char *)ac.ap.password, ap_pass, sizeof(ac.ap.password));
+    ac.ap.authmode = WIFI_AUTH_WPA2_PSK;
+    ac.ap.max_connection = 3;
+    ac.ap.channel = 1;
+    esp_wifi_set_mode(WIFI_MODE_APSTA);
+    esp_wifi_set_config(WIFI_IF_AP, &ac);
+    if (!sta_started) esp_wifi_start();
+    ap_on = true;
+    last_bg = now_s();
+    portal_start();
+    ESP_LOGW(TAG, "setup network \"%s\" is up (http://192.168.4.1/)", SETUP_AP_SSID);
+}
+
+static void setup_ap_off_later(void)
+{
+    if (setup_flag) { setup_flag = false; nvs_put("setup", NULL, 0); }
+    if (ap_on && !ap_stop_at) {
+        ap_stop_at = now_s() + AP_LINGER_S;      // let the page show the result
+        ESP_LOGI(TAG, "connected; setup network closes in %d s", AP_LINGER_S);
+    }
+}
+
+static void setup_ap_off_now(void)
+{
+    if (!ap_on) return;
+    portal_stop();
+    esp_wifi_set_mode(WIFI_MODE_STA);
+    ap_on = false;
+    ap_stop_at = 0;
+    ESP_LOGI(TAG, "setup network closed");
 }
 
 static void do_scan(src_t src, bool diag)
 {
-    wifi_init_once();
     if (!sta_started) { esp_wifi_start(); vTaskDelay(pdMS_TO_TICKS(200)); }
     wifi_scan_config_t sc = { .show_hidden = true };
     if (esp_wifi_scan_start(&sc, true) != ESP_OK) {
@@ -289,6 +416,54 @@ static void do_scan(src_t src, bool diag)
         ESP_LOGI(TAG, "  %-32s  %2d  %4d  %d", (char *)r[i].ssid, r[i].primary, r[i].rssi, r[i].authmode);
     free(r);
     if (!diag) OKOK(src);
+}
+
+// ---------------------------------------------------------------- portal hooks
+void app_get_status(app_status_t *st)
+{
+    memset(st, 0, sizeof(*st));
+    strlcpy(st->ssid_in_use, eff_ssid(), sizeof(st->ssid_in_use));
+    strlcpy(st->clock_ssid, cfg.ssid, sizeof(st->clock_ssid));
+    st->from_web = web_set;
+    st->connected = have_ip;
+    st->last_reason = last_reason;
+    esp_netif_ip_info_t ip = {0};
+    if (have_ip) esp_netif_get_ip_info(sta_netif, &ip);
+    esp_ip4addr_ntoa(&ip.ip, st->ip, sizeof(st->ip));
+    wifi_ap_record_t ap;
+    if (have_ip && esp_wifi_sta_get_ap_info(&ap) == ESP_OK) st->rssi = ap.rssi;
+    st->state = have_ip ? "connected" : attempt != ATT_NONE ? "connecting" : failed ? "not connected" : "idle";
+}
+
+void app_save_credentials(const char *ssid, const char *password)
+{
+    strlcpy(web_ssid, ssid, sizeof(web_ssid));
+    strlcpy(web_pass, password, sizeof(web_pass));
+    web_set = true;
+    nvs_put("ssid", web_ssid, -1);
+    nvs_put("pass", web_pass, -1);
+    ESP_LOGI(TAG, "web settings saved: \"%s\" (password %d chars)", web_ssid, (int)strlen(web_pass));
+    queue_job(JOB_WEB_JOIN, SRC_CLOCK);
+}
+
+void app_forget_credentials(void)
+{
+    web_set = false;
+    web_ssid[0] = web_pass[0] = 0;
+    nvs_put("ssid", NULL, -1);
+    nvs_put("pass", NULL, -1);
+    ESP_LOGI(TAG, "web settings cleared; using the clock's (SD card) settings");
+    queue_job(JOB_WEB_JOIN, SRC_CLOCK);
+}
+
+bool app_set_ap_password(const char *pw)
+{
+    size_t n = strlen(pw);
+    if (n < 8 || n > 63) return false;
+    strlcpy(ap_pass, pw, sizeof(ap_pass));
+    nvs_put("appass", ap_pass, -1);
+    ESP_LOGI(TAG, "setup network password changed");
+    return true;
 }
 
 // ---------------------------------------------------------------- SNTP
@@ -491,15 +666,15 @@ static bool split_code(const char *p, int *code, const char **val)
 static void cmd_wifs(src_t src, int code, const char *v)
 {
     switch (code) {
-    case 1:  copy_field(cfg.country, sizeof(cfg.country), v); break;
-    case 2:  copy_field(cfg.dns0, sizeof(cfg.dns0), v); break;
-    case 3:  copy_field(cfg.dns1, sizeof(cfg.dns1), v); break;
-    case 4:  copy_field(cfg.ip, sizeof(cfg.ip), v); break;
-    case 5:  copy_field(cfg.gw, sizeof(cfg.gw), v); break;
-    case 6:  copy_field(cfg.nm, sizeof(cfg.nm), v); break;
-    case 7:  copy_field(cfg.hostname, sizeof(cfg.hostname), v); sanitise_hostname(cfg.hostname); break;
-    case 8:  copy_field(cfg.ssid, sizeof(cfg.ssid), v); break;
-    case 9:  copy_field(cfg.password, sizeof(cfg.password), v); break;
+    case 1:  strlcpy(cfg.country, v, sizeof(cfg.country)); break;
+    case 2:  strlcpy(cfg.dns0, v, sizeof(cfg.dns0)); break;
+    case 3:  strlcpy(cfg.dns1, v, sizeof(cfg.dns1)); break;
+    case 4:  strlcpy(cfg.ip, v, sizeof(cfg.ip)); break;
+    case 5:  strlcpy(cfg.gw, v, sizeof(cfg.gw)); break;
+    case 6:  strlcpy(cfg.nm, v, sizeof(cfg.nm)); break;
+    case 7:  strlcpy(cfg.hostname, v, sizeof(cfg.hostname)); sanitise_hostname(cfg.hostname); break;
+    case 8:  strlcpy(cfg.ssid, v, sizeof(cfg.ssid)); break;
+    case 9:  strlcpy(cfg.password, v, sizeof(cfg.password)); break;
     case 10: cfg.dhcp = atoi(v) ? 1 : 0; break;
     default:
         ESP_LOGW(TAG, "WIFS: unknown code %d", code);
@@ -508,14 +683,9 @@ static void cmd_wifs(src_t src, int code, const char *v)
     }
     if (code == 9) ESP_LOGI(TAG, "password set (%d chars)", (int)strlen(cfg.password));
     else if (code == 7) ESP_LOGI(TAG, "hostname set to \"%s\"", cfg.hostname);
-    else ESP_LOGI(TAG, "WiFi setting %d set to \"%s\"", code, v);
+    else ESP_LOGI(TAG, "WiFi setting %d set to \"%s\"%s", code, v,
+                  (code == 8 && web_set) ? " (web settings take priority)" : "");
     OKOK(src);
-}
-
-static void queue_job(job_kind_t k, src_t src)
-{
-    job_t j = { k, src };
-    if (xQueueSend(jobs, &j, 0) != pdTRUE) sendf(src, "ERRR", "1,WiFi is busy");
 }
 
 static void handle(src_t src, proto_msg_t *m)
@@ -536,18 +706,22 @@ static void handle(src_t src, proto_msg_t *m)
     else if (!strcmp(m->name, "WIFS") && has_code) cmd_wifs(src, code, v);
     else if (!strcmp(m->name, "WIFG") && has_code) cmd_wifg(src, code);
     else if (!strcmp(m->name, "NTPS") && has_code && code >= 1 && code <= 3) {
-        copy_field(cfg.ntp[code - 1], sizeof(cfg.ntp[0]), v); OKOK(src);
+        strlcpy(cfg.ntp[code - 1], v, sizeof(cfg.ntp[0])); OKOK(src);
     }
-    else if (!strcmp(m->name, "APIS") && has_code && code == 1) { copy_field(cfg.api_url, sizeof(cfg.api_url), v); OKOK(src); }
+    else if (!strcmp(m->name, "APIS") && has_code && code == 1) { strlcpy(cfg.api_url, v, sizeof(cfg.api_url)); OKOK(src); }
     else if (!strcmp(m->name, "PNGS") && has_code) {
-        if (code == 1) copy_field(cfg.ping_url, sizeof(cfg.ping_url), v);
+        if (code == 1) strlcpy(cfg.ping_url, v, sizeof(cfg.ping_url));
         else if (code == 2) cfg.ping_count = atoi(v);
         else if (code == 3) cfg.ping_size = atoi(v);
         OKOK(src);
     }
-    else if (!strcmp(m->name, "INIT")) { wifi_init_once(); cmd_wifg(src, 11); OKOK(src); }
+    else if (!strcmp(m->name, "INIT")) {
+        esp_err_t e = esp_wifi_set_country_code(cfg.country, false);
+        ESP_LOGI(TAG, "country code %s: %s", cfg.country, esp_err_to_name(e));
+        cmd_wifg(src, 11); OKOK(src);
+    }
     else if (!strcmp(m->name, "JOIN")) { OKOK(src); queue_job(JOB_JOIN, src); }
-    else if (!strcmp(m->name, "WIFD")) { no_reconnect = true; joining = false; if (sta_started) esp_wifi_disconnect(); OKOK(src); }
+    else if (!strcmp(m->name, "WIFD")) { no_reconnect = true; attempt = ATT_NONE; if (sta_started) esp_wifi_disconnect(); OKOK(src); }
     else if (!strcmp(m->name, "NTPA")) queue_job(JOB_NTP, src);
     else if (!strcmp(m->name, "PNGA")) queue_job(JOB_PING, src);
     else if (!strcmp(m->name, "APIA")) queue_job(JOB_API, src);
@@ -560,14 +734,26 @@ static void worker_task(void *arg)
 {
     job_t j;
     for (;;) {
-        if (xQueueReceive(jobs, &j, portMAX_DELAY) != pdTRUE) continue;
-        switch (j.kind) {
-        case JOB_JOIN:      do_join(); break;
-        case JOB_NTP:       do_ntp(j.src); break;
-        case JOB_PING:      do_ping(j.src); break;
-        case JOB_API:       do_api(j.src); break;
-        case JOB_SCAN:      do_scan(j.src, false); break;
-        case JOB_DIAG_SCAN: do_scan(j.src, true); break;
+        if (xQueueReceive(jobs, &j, pdMS_TO_TICKS(1000)) == pdTRUE) {
+            switch (j.kind) {
+            case JOB_JOIN:      do_join(); break;
+            case JOB_WEB_JOIN:  start_attempt(ATT_WEB); break;
+            case JOB_NTP:       do_ntp(j.src); break;
+            case JOB_PING:      do_ping(j.src); break;
+            case JOB_API:       do_api(j.src); break;
+            case JOB_SCAN:      do_scan(j.src, false); break;
+            case JOB_DIAG_SCAN: do_scan(j.src, true); break;
+            case JOB_SETUP_ON:  setup_ap_on(); break;
+            case JOB_SETUP_OFF: setup_ap_off_later(); break;
+            }
+        }
+        // housekeeping, roughly once a second
+        int64_t t = now_s();
+        if (ap_on && ap_stop_at && t >= ap_stop_at && have_ip) setup_ap_off_now();
+        if (ap_on && !have_ip && attempt == ATT_NONE && !no_reconnect && t - last_bg >= BG_RETRY_S) {
+            last_bg = t;
+            ESP_LOGI(TAG, "setup mode: background retry");
+            start_attempt(ATT_BG);
         }
     }
 }
@@ -596,9 +782,10 @@ void app_main(void)
         nvs_flash_erase();
         nvs_flash_init();
     }
+    nvs_load();
     tx_lock = xSemaphoreCreateMutex();
     ping_done = xSemaphoreCreateBinary();
-    jobs = xQueueCreate(6, sizeof(job_t));
+    jobs = xQueueCreate(8, sizeof(job_t));
 
     uart_config_t uc = {
         .baud_rate = BAUD, .data_bits = UART_DATA_8_BITS, .parity = UART_PARITY_DISABLE,
@@ -612,10 +799,19 @@ void app_main(void)
 
     ESP_LOGI(TAG, "Harwell WiFi replacement firmware %s (built %s %s, ESP-IDF %s)",
              FW_VERSION, build_date(), __TIME__, esp_get_idf_version());
+    if (web_set) ESP_LOGI(TAG, "web settings active: \"%s\"", web_ssid);
 
+    wifi_init();
     xTaskCreate(worker_task, "worker", 8192, NULL, 5, NULL);
     xTaskCreate(uart_rx_task, "rx_clock", 4096, (void *)(intptr_t)SRC_CLOCK, 10, NULL);
     xTaskCreate(uart_rx_task, "rx_con", 4096, (void *)(intptr_t)SRC_CONSOLE, 9, NULL);
 
     send_to(SRC_CLOCK, "REDY", "");          // same as IDK: announce readiness at boot
+
+    // The clock hard-resets the module after a failed join, so remember that
+    // we were in setup mode and bring the setup network straight back.
+    if (setup_flag) {
+        ESP_LOGW(TAG, "last join failed: starting setup network");
+        queue_job(JOB_SETUP_ON, SRC_CLOCK);
+    }
 }

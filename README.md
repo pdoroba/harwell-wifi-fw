@@ -5,11 +5,27 @@ WiFi plug-in. It talks the same serial protocol to the Harwell (1.4.0), but
 reads each setting by its declared length. That means SSIDs, passwords and
 hostnames can contain spaces. IDK 1.5.0 cuts them off at the first space.
 
-Status, 2026-12-14: running on a Harwell (firmware 1.4.0). It joins a WPA2
-network whose SSID contains spaces and an apostrophe, and the clock's start-up
-sequence, connection queries, SNTP time sync, ping and web API requests all
-work. Version 1.7.0-hw is the same firmware plus a setup web page; this
-1.6.0-hw version has no setup page and only uses the SD card's settings.
+Status, 2026-12-14 (1.7.0-hw): running on a Harwell (firmware 1.4.0). It
+joins a WPA2 network whose SSID contains spaces and an apostrophe, and the
+clock's start-up sequence, connection queries, SNTP time sync, ping and web
+API requests all work (ping and API tested from the module console).
+
+## Setup network (new in 1.7.0)
+
+If the module can't join its network (5 failed attempts), it starts its own
+WPA2 access point, "Harwell-Setup" (default password "harwellsetup"; change it
+on the page). Joining it opens a setup page (captive portal), or browse to
+http://192.168.4.1/. The page shows the status, lists nearby networks, and
+saves a network name and password to the module's flash.
+
+- Settings saved on the page take priority over the SD card's wifi.ini until
+  "Forget, use the SD card settings" is pressed. The clock's own WiFi report
+  still shows the SD card's network name.
+- The clock hard-resets the module after a failed join, so the module records
+  "setup mode" in flash and restarts the setup network at boot.
+- While the setup network is up, the module retries its network every 45 s.
+  After it connects, the setup network closes 2 minutes later.
+- Erasing the module's flash (or the NVS partition) clears the saved settings.
 
 Written by Claude (Anthropic's AI assistant) in Claude Code, from captured
 clock <-> IDK traffic. The IDK source wasn't available, so this is a fresh
@@ -73,3 +89,10 @@ networks. A failed join with "no AP found" logs a scan automatically.
 ## Licence
 
 CC BY-NC-SA 4.0, the licence Sgitheach uses for its clock designs. See LICENSE.
+
+## Also in this repository
+
+- `docs/USER-GUIDE.pdf`: user guide for the setup network and page.
+- `binaries/`: ready-to-flash files and their offsets.
+- `recordings/`: the scrubbed captures the protocol was worked out from.
+- Tag `v1.6.0-hw`: the same firmware without the setup page.
