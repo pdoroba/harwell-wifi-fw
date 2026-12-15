@@ -1,5 +1,15 @@
 # Harwell WiFi replacement firmware (ESP32-BIT plug-in)
 
+<img src="docs/setup-page.png" alt="Harwell clock WiFi setup page" width="300" align="right">
+
+**Setup page.** When the module can't join its WiFi network, it starts a
+`Harwell-Setup` access point and serves this page at http://192.168.4.1/.
+The screenshot is the page exactly as built into the firmware, rendered in a
+phone-sized browser with sample data (network names are examples).
+
+How this firmware was made, step by step: [docs/HOW-IT-WAS-MADE.md](docs/HOW-IT-WAS-MADE.md)
+<br clear="right">
+
 Drop-in replacement for the Sgitheach "IDK 1.5.0" firmware on the ESP32-BIT
 WiFi plug-in. It talks the same serial protocol to the Harwell (1.4.0), but
 reads each setting by its declared length. That means SSIDs, passwords and
